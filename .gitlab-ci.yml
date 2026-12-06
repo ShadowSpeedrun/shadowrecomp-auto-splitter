@@ -1,0 +1,172 @@
+default:
+  image: rust:latest
+
+stages:
+  - build
+  - lint
+  - tag
+  - release
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true"'
+    - when: never
+
+.rust_wasm_job:
+  before_script:
+    - rustup update stable
+    - rustup default stable
+    - rustup target add wasm32-unknown-unknown
+
+.rust_job:
+  before_script:
+    - rustup update stable
+    - rustup default stable
+
+build:
+  stage: build
+  extends: .rust_wasm_job
+  script:
+    - cargo build --release --locked
+  artifacts:
+    paths:
+      - target/wasm32-unknown-unknown/release/pcdogs_auto_splitter.wasm
+    expire_in: 1 week
+
+clippy:
+  stage: lint
+  extends: .rust_wasm_job
+  script:
+    - rustup component add clippy
+    - cargo clippy --all-features
+
+format:
+  stage: lint
+  extends: .rust_job
+  script:
+    - rustup component add rustfmt
+    - cargo fmt -- --check || true
+
+tag_from_cargo:
+  stage: tag
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+  script:
+    - |
+      CARGO_VERSION="$(awk -F'"' '
+        /^\[package\]/ { in_pkg = 1; next }
+        in_pkg && /^version *=/ { print $2; exit }
+        in_pkg && /^\[/ { exit }
+      ' Cargo.toml)"
+
+      if [ -z "$CARGO_VERSION" ]; then
+        echo "Failed to read [package].version from Cargo.toml"
+        exit 1
+      fi
+
+      TAG="v${CARGO_VERSION}"
+      git fetch --tags --force
+
+      RELEASE_SHOULD_PUBLISH="false"
+
+      if TAG_SHA="$(git rev-list -n 1 "$TAG" 2>/dev/null)"; then
+        if [ "$TAG_SHA" = "$CI_COMMIT_SHA" ]; then
+          echo "Tag ${TAG} already points to this commit."
+          RELEASE_SHOULD_PUBLISH="true"
+        else
+          echo "Tag ${TAG} already exists at ${TAG_SHA}. Nothing to publish for this commit."
+        fi
+      else
+        git remote set-url origin "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+        git tag "${TAG}" "${CI_COMMIT_SHA}"
+        git push origin "refs/tags/${TAG}"
+        RELEASE_SHOULD_PUBLISH="true"
+      fi
+
+      {
+        echo "RELEASE_TAG=${TAG}"
+        echo "RELEASE_SHOULD_PUBLISH=${RELEASE_SHOULD_PUBLISH}"
+      } > release.env
+  artifacts:
+    reports:
+      dotenv: release.env
+
+release_from_main:
+  stage: release
+  variables:
+    GIT_DEPTH: "0"
+  needs:
+    - job: build
+      artifacts: true
+    - job: tag_from_cargo
+      artifacts: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+  script:
+    - |
+      if [ "${RELEASE_SHOULD_PUBLISH:-false}" != "true" ]; then
+        echo "No new release to publish for this commit."
+        exit 0
+      fi
+
+      git fetch --tags --force
+
+      PREVIOUS_TAG="$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)"
+      RANGE="${PREVIOUS_TAG:+${PREVIOUS_TAG}..}${RELEASE_TAG}"
+      WASM_PATH="target/wasm32-unknown-unknown/release/pcdogs_auto_splitter.wasm"
+      RELEASE_API="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
+      WASM_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/pcdogs-auto-splitter/${RELEASE_TAG#v}/pcdogs_auto_splitter.wasm"
+
+      {
+        echo "# Release ${RELEASE_TAG}"
+        echo
+        echo "## Download"
+        echo
+        echo "- [pcdogs_auto_splitter.wasm](${WASM_URL})"
+        echo
+        echo "## Commits"
+        echo
+        git log "$RANGE" --first-parent --pretty=format:'- %s (`%h`)'
+        echo
+      } > release_notes.md
+
+      DESCRIPTION="$(cat release_notes.md)"
+
+      post_release() {
+        method="$1"
+        target="$2"
+        shift 2
+
+        curl --silent --show-error --fail --request "$method" \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --data-urlencode "name=Release ${RELEASE_TAG}" \
+          --data-urlencode "description=${DESCRIPTION}" \
+          "$@" \
+          "$target" >/dev/null
+      }
+
+      curl --silent --show-error --fail --request PUT \
+        --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "${WASM_PATH}" \
+        "${WASM_URL}" >/dev/null
+
+      if curl --silent --show-error --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" "${RELEASE_API}/${RELEASE_TAG}" >/dev/null; then
+        echo "Updating existing release ${RELEASE_TAG}."
+        post_release PUT "${RELEASE_API}/${RELEASE_TAG}"
+      else
+        echo "Creating release ${RELEASE_TAG}."
+        post_release POST "${RELEASE_API}" \
+          --data-urlencode "tag_name=${RELEASE_TAG}" \
+          --data-urlencode "ref=${CI_COMMIT_SHA}" \
+          --data-urlencode "assets[links][][name]=pcdogs_auto_splitter.wasm" \
+          --data-urlencode "assets[links][][url]=${WASM_URL}" \
+          --data-urlencode "assets[links][][filepath]=/pcdogs_auto_splitter.wasm"
+      fi
+  artifacts:
+    paths:
+      - target/wasm32-unknown-unknown/release/pcdogs_auto_splitter.wasm
+      - release_notes.md
+    expire_in: never
