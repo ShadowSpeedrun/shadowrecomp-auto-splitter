@@ -3,6 +3,29 @@ This repository contains the new WASM-based auto splitter for [Shadow the Hedgeh
 
 It is based on the work done for the 102 Dalmatians auto splitter found here: https://gitlab.com/dogstuff/pcdogs-auto-splitter
 
+## TODO List
+- [ ] Connect to shadowrecomp.exe
+- [ ] Option to automatically start on Story Mode or Expert Mode selection
+  - [ ] Start on Select Mode Level Time Start
+- [ ] Option to automatically reset upon returning to game menu.
+- [ ] End Run Conditions
+  - [ ] Story Mode - End run upon final boss end if enabled.
+  - [ ] Expert Mode - End run upon The Last Way end.
+  - [ ] Select Mode - End run upon mission complete if enabled.
+- [ ] Remap addresses used in past autosplitter
+  - [ ] GameTime
+  - [ ] GameMode
+  - [ ] StageAction
+  - [ ] StageComplete
+  - [ ] StageID
+  - [ ] BossHP
+  - [ ] HUDStatus
+  - [ ] InCutscene (Recreate from mods)
+- [ ] Add stage list to determine when different checks should be made.
+  - [ ] Level Mission Completes
+  - [ ] Boss HP == 0
+    - [ ] HUD Status for Diablon
+
 ## Quick Start
 
 1. Download `shadowrecomp_auto_splitter.wasm` from the latest `[releases page]`
