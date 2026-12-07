@@ -1,34 +1,14 @@
-# 102 Dalmatians: Puppies to the Rescue - Auto Splitter (PC)
+# Shadow the Hedgehog Recompiled - Auto Splitter (PC)
+This repository contains the new WASM-based auto splitter for [Shadow the Hedgehog Recompiled](https://github.com/FoxWorkshop/ShadowRecomp).
 
-This repository contains the new WASM-based auto splitter for 102 Dalmatians: Puppies to the Rescue (PC).
-
-Load removal is allowed on the [speedrun.com leaderboard](https://www.speedrun.com/102dalmatians) for all v1.X.X versions of the 
-auto splitter, and load timing will not change until a future v2.X.X release.
+It is based on the work done for the 102 Dalmatians auto splitter found here: https://gitlab.com/dogstuff/pcdogs-auto-splitter
 
 ## Quick Start
 
-1. Download `pcdogs_auto_splitter.wasm` from the latest [releases page](https://gitlab.com/dogstuff/pcdogs-auto-splitter/-/releases).
+1. Download `shadowrecomp_auto_splitter.wasm` from the latest `[releases page]`
 2. Add an "Auto Splitting Runtime" component in LiveSplit and set its script path to the downloaded `.wasm` file.
 3. If using load removal, set LiveSplit to compare against "Game Time."
-4. Launch the game and verify the timer starts after the first Waddlesworth cutscene.
-
-Once this project reaches 1.0.0, its link will be contributed upstream and be available directly from within LiveSplit.
-
-## Improvements Over Legacy Auto Splitter
-
-Compared to the [legacy ASL auto splitter](https://raw.githubusercontent.com/PorkySM/autosplitters/master/Dogs.asl), this auto splitter adds:
-
-* Automatic load removal aligned with visual cues, making retiming easier for older runs and runs that do not use load removal.
-* Signature scanning for more flexible and reliable cross-version support.
-* Debug logging and other quality-of-life improvements.
-
-## Tested Game Versions
-
-All known retail PC releases of 102 Dalmatians: Puppies to the Rescue are supported:
-
-* English
-* French, German, Italian, Spanish, Dutch (European)
-* Norwegian, Danish, Swedish (Scandinavian)
+4. Launch the game and verify the timer starts level timing starts.
 
 ## Using Load Removal
 
@@ -58,7 +38,7 @@ cargo build --release
 The auto splitter is then available at:
 
 ```
-target/wasm32-unknown-unknown/release/pcdogs_auto_splitter.wasm
+target/wasm32-unknown-unknown/release/shadowrecomp_auto_splitter.wasm
 ```
 
 ## Testing
@@ -78,9 +58,3 @@ Example on Apple Silicon:
 ```sh
 cargo test --target aarch64-apple-darwin
 ```
-
-## Other Resources
-
-* If you're having trouble running the PC version of the game, check out [Detours to the Rescue](https://gitlab.com/dogstuff/detours-to-the-rescue).
-* For more information on running 102 Dalmatians, check out the speedrunning community's [speedrun.com leaderboard](https://www.speedrun.com/102dalmatians), [website](https://www.102.dog/), and [Discord server](https://discord.gg/xkCFSbkk4G).
-* For technical details on WASM-based auto splitters, see the [API documentation](https://livesplit.org/asr/asr/) for the `asr` crate.
