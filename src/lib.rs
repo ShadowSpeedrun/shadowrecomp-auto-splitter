@@ -6,7 +6,7 @@ use core::mem::MaybeUninit;
 static ALLOC: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
 
 mod events;
-mod pcdogs;
+mod shadowrecomp;
 pub(crate) mod settings;
 mod transitions;
 mod util;
@@ -37,7 +37,7 @@ async fn main() {
                 let (module_base, module_size) =
                     retry(|| get_module_range_case_insensitive(&process)).await;
 
-                let layout = match pcdogs::build_memory_layout(
+                let layout = match shadowrecomp::build_memory_layout(
                     &process,
                     (module_base, module_size),
                     &settings,
@@ -65,7 +65,7 @@ async fn main() {
 }
 
 struct TickState {
-    previous: Option<pcdogs::MemoryState>,
+    previous: Option<shadowrecomp::MemoryState>,
     event_state: events::EventState,
     was_paused: bool,
     game_time_initialized: bool,
@@ -87,13 +87,13 @@ impl TickState {
 /// Performs a single "tick".
 async fn tick(
     process: &Process,
-    layout: &pcdogs::MemoryLayout,
+    layout: &shadowrecomp::MemoryLayout,
     settings: &mut settings::Settings,
     state: &mut TickState,
 ) {
     settings.update();
 
-    let Some(current) = pcdogs::read_game_state(process, layout) else {
+    let Some(current) = shadowrecomp::read_game_state(process, layout) else {
         state.previous = None;
         state.recent_unload_delay_frames = 0;
         next_tick().await;
@@ -249,8 +249,8 @@ fn get_module_range_case_insensitive(process: &Process) -> Option<(Address, u64)
 /// Logs a detailed pause event with raw load-state diagnostics when debug logging is enabled.
 fn log_timer_paused(
     process: &Process,
-    layout: &pcdogs::MemoryLayout,
-    current: &pcdogs::MemoryState,
+    layout: &shadowrecomp::MemoryLayout,
+    current: &shadowrecomp::MemoryState,
     settings: &settings::Settings,
 ) {
     // Skip unnecessary computation

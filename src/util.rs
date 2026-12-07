@@ -5,7 +5,7 @@ use bytemuck::Pod;
 macro_rules! log_emit {
     ($level:literal, $scope:literal, $fmt:literal $(, $args:expr)* $(,)?) => {
         asr::print_limited::<512>(&format_args!(
-            concat!("[pcdogs-autosplitter] ", $level, "/", $scope, ": ", $fmt),
+            concat!("[shadowrecomp-autosplitter] ", $level, "/", $scope, ": ", $fmt),
             $($args),*
         ));
     };

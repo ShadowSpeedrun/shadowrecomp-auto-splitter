@@ -1,6 +1,6 @@
 use asr::{Address, Process};
 
-use crate::pcdogs::{
+use crate::shadowrecomp::{
     BOSS_LEVEL_IDS, FULL_BLACK_ALPHA_FP12, GAME_STATE_FLAG_FADE_ACTIVE,
     GAME_STATE_FLAG_GAME_RUNNING, GAME_STATE_FLAG_LOAD_PENDING, GAME_STATE_FLAG_MENU_SAVE_GUI,
     GAME_STATE_FLAG_SCRIPT_PAUSE_MODE, MemoryLayout, MemoryState, PORTAL_ACTOR_TYPE,
@@ -356,7 +356,7 @@ fn determine_c4_split_reason(old: &MemoryState, current: &MemoryState) -> Option
 #[cfg(test)]
 mod tests {
     use super::{C4SplitReason, determine_c4_split_reason, should_start};
-    use crate::pcdogs::{
+    use crate::shadowrecomp::{
         GAME_STATE_FLAG_GAME_RUNNING, GAME_STATE_FLAG_SCRIPT_PAUSE_MODE, MemoryState,
     };
 

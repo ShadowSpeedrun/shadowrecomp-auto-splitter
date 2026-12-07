@@ -1,4 +1,4 @@
-use crate::pcdogs;
+use crate::shadowrecomp;
 
 pub(crate) struct FadeAlphaInputs {
     pub(crate) game_state_flags: u32,
@@ -21,11 +21,11 @@ pub(crate) struct FadeAlphaInputs {
 /// Computes the current full-screen black overlay alpha from global fade state.
 /// Reverse engineered from Render_UpdateScreenFade (English: pcdogs.exe + 0x5F80).
 pub(crate) fn compute_black_overlay_alpha_fp12(inputs: &FadeAlphaInputs) -> u16 {
-    let full_black_alpha = u32::from(pcdogs::FULL_BLACK_ALPHA_FP12);
+    let full_black_alpha = u32::from(shadowrecomp::FULL_BLACK_ALPHA_FP12);
 
     let direct_alpha = inputs
         .rendering_state
-        .map_or(0, |alpha| alpha.min(pcdogs::FULL_BLACK_ALPHA_FP12));
+        .map_or(0, |alpha| alpha.min(shadowrecomp::FULL_BLACK_ALPHA_FP12));
 
     let mut fallback_alpha = 0;
 
@@ -35,7 +35,7 @@ pub(crate) fn compute_black_overlay_alpha_fp12(inputs: &FadeAlphaInputs) -> u16 
 
     // These transition states are known to force a full-black present even when sampled counters are between steps.
     if is_forced_full_black(inputs, transition_clear_active) {
-        return pcdogs::FULL_BLACK_ALPHA_FP12;
+        return shadowrecomp::FULL_BLACK_ALPHA_FP12;
     }
 
     let fade_counter = checked_counter_0_to_10(inputs.fade_counter);
@@ -54,16 +54,16 @@ pub(crate) fn compute_black_overlay_alpha_fp12(inputs: &FadeAlphaInputs) -> u16 
         || menu_fade_timer_signed.is_some_and(|counter| counter > 0);
 
     let input_fade_active =
-        (inputs.game_state_flags & pcdogs::GAME_STATE_FLAG_SCRIPT_PAUSE_MODE) != 0;
+        (inputs.game_state_flags & shadowrecomp::GAME_STATE_FLAG_SCRIPT_PAUSE_MODE) != 0;
 
     let load_fade_armed =
-        (inputs.game_state_flags & pcdogs::GAME_STATE_FLAG_RECORDING_PLAYBACK) != 0;
+        (inputs.game_state_flags & shadowrecomp::GAME_STATE_FLAG_RECORDING_PLAYBACK) != 0;
 
     if let Some(counter) = fade_counter.filter(|counter| *counter != 0) {
         let base_alpha =
-            ((u32::from(counter) * u32::from(pcdogs::FULL_BLACK_ALPHA_FP12)) / 10) as u16;
+            ((u32::from(counter) * u32::from(shadowrecomp::FULL_BLACK_ALPHA_FP12)) / 10) as u16;
         let fade_counter_alpha = if input_fade_active {
-            pcdogs::FULL_BLACK_ALPHA_FP12.saturating_sub(base_alpha)
+            shadowrecomp::FULL_BLACK_ALPHA_FP12.saturating_sub(base_alpha)
         } else {
             base_alpha
         };
@@ -160,7 +160,7 @@ fn checked_counter_0_to_10(counter: u8) -> Option<u8> {
 
 /// Reverse engineered from Level_UpdateInterLevelMenu (English: pcdogs.exe + 0x2D900).
 fn interlevel_menu_timer_to_alpha_fp12(timer: i8) -> u16 {
-    let full_black_alpha = u32::from(pcdogs::FULL_BLACK_ALPHA_FP12);
+    let full_black_alpha = u32::from(shadowrecomp::FULL_BLACK_ALPHA_FP12);
 
     if timer > 0 {
         let shifted_counter = (timer as u8).min(10).saturating_sub(1);
@@ -193,7 +193,7 @@ fn is_level_select_active(inputs: &FadeAlphaInputs) -> bool {
 
 fn is_transition_clear_active(inputs: &FadeAlphaInputs) -> bool {
     const TRANSITION_CLEAR_FLAGS: u32 =
-        pcdogs::GAME_STATE_FLAG_UNLOAD_PENDING | pcdogs::GAME_STATE_FLAG_CLEANUP_PENDING;
+        shadowrecomp::GAME_STATE_FLAG_UNLOAD_PENDING | shadowrecomp::GAME_STATE_FLAG_CLEANUP_PENDING;
 
     let unload_delay_active = inputs.unload_delay_counter.is_some_and(|value| value != 0);
 
@@ -222,7 +222,7 @@ mod tests {
     use super::{
         FadeAlphaInputs, compute_black_overlay_alpha_fp12, interlevel_menu_timer_to_alpha_fp12,
     };
-    use crate::pcdogs;
+    use crate::shadowrecomp;
 
     fn base_inputs() -> FadeAlphaInputs {
         FadeAlphaInputs {
@@ -251,7 +251,7 @@ mod tests {
 
         let alpha = compute_black_overlay_alpha_fp12(&inputs);
 
-        assert_eq!(alpha, pcdogs::FULL_BLACK_ALPHA_FP12);
+        assert_eq!(alpha, shadowrecomp::FULL_BLACK_ALPHA_FP12);
     }
 
     #[test]
@@ -278,7 +278,7 @@ mod tests {
     #[test]
     fn pause_inverts_fade() {
         let mut inputs = base_inputs();
-        inputs.game_state_flags = pcdogs::GAME_STATE_FLAG_SCRIPT_PAUSE_MODE;
+        inputs.game_state_flags = shadowrecomp::GAME_STATE_FLAG_SCRIPT_PAUSE_MODE;
         inputs.fade_counter = 2;
 
         let alpha = compute_black_overlay_alpha_fp12(&inputs);
@@ -302,7 +302,7 @@ mod tests {
         assert_eq!(interlevel_menu_timer_to_alpha_fp12(0), 0);
         assert_eq!(
             interlevel_menu_timer_to_alpha_fp12(1),
-            pcdogs::FULL_BLACK_ALPHA_FP12
+            shadowrecomp::FULL_BLACK_ALPHA_FP12
         );
         assert_eq!(interlevel_menu_timer_to_alpha_fp12(10), 409);
         assert_eq!(interlevel_menu_timer_to_alpha_fp12(12), 409);
