@@ -2,7 +2,6 @@ use asr::{Address, Process, signature::Signature};
 use bytemuck::Pod;
 
 use crate::settings::Settings;
-use crate::transitions::{FadeAlphaInputs, compute_black_overlay_alpha_fp12};
 use crate::util::{
     define_sig_init, log_error, read_optional_value, read_value_at_signature, read_value_safe,
 };
@@ -23,8 +22,6 @@ pub const GAME_STATE_FLAG_MENU_SAVE_GUI: u32 = 1u32 << 8;
 pub const GAME_STATE_FLAG_CLEANUP_PENDING: u32 = 1u32 << 12;
 pub const GAME_STATE_FLAG_FADE_ACTIVE: u32 = 1u32 << 13;
 pub const GAME_STATE_FLAG_LOAD_PENDING: u32 = 1u32 << 14;
-
-pub const FULL_BLACK_ALPHA_FP12: u16 = 0x1000;
 
 #[derive(Copy, Clone)]
 /// Holds resolved addresses and offsets needed to read runtime game state.
@@ -64,7 +61,6 @@ pub struct MemoryState {
     pub game_state_flags: u32,
     pub level_select_countdown: u8,
     pub rendering_state: Option<u16>,
-    pub black_overlay_alpha_fp12: u16,
     pub fade_counter: u8,
     pub screen_fade_duration: Option<u8>,
     pub screen_fade_counter: Option<u8>,
@@ -427,23 +423,6 @@ pub fn read_game_state(process: &Process, layout: &MemoryLayout) -> Option<Memor
     let loading_fade_counter = read_optional_value::<u8>(process, layout.loading_fade_counter_ptr);
     let loading_fade_delay = read_optional_value::<u32>(process, layout.loading_fade_delay_ptr);
     let unload_delay_counter = read_optional_value::<u32>(process, layout.unload_delay_counter_ptr);
-    let black_overlay_alpha_fp12 = compute_black_overlay_alpha_fp12(&FadeAlphaInputs {
-        game_state_flags,
-        rendering_state,
-        level_select_countdown,
-        fade_counter,
-        coarse_load_state,
-        loading_active_latch,
-        loading_screen_state,
-        loading_fade_counter,
-        unload_delay_counter,
-        screen_fade_counter,
-        level_select_state,
-        level_select_fade_counter,
-        menu_fade_counter_1,
-        menu_fade_counter_2,
-        menu_fade_timer,
-    });
 
     let boss_stage = if level_id == 19 {
         read_optional_value::<i32>(process, resolve_c4_boss_stage_ptr(process, layout)).unwrap_or(0)
@@ -455,7 +434,6 @@ pub fn read_game_state(process: &Process, layout: &MemoryLayout) -> Option<Memor
         game_state_flags,
         level_select_countdown,
         rendering_state,
-        black_overlay_alpha_fp12,
         fade_counter,
         screen_fade_duration,
         screen_fade_counter,

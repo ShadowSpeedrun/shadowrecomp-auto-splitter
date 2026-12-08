@@ -1,7 +1,7 @@
 use asr::{Address, Process};
 
 use crate::shadowrecomp::{
-    BOSS_LEVEL_IDS, FULL_BLACK_ALPHA_FP12, GAME_STATE_FLAG_FADE_ACTIVE,
+    BOSS_LEVEL_IDS, GAME_STATE_FLAG_FADE_ACTIVE,
     GAME_STATE_FLAG_GAME_RUNNING, GAME_STATE_FLAG_LOAD_PENDING, GAME_STATE_FLAG_MENU_SAVE_GUI,
     GAME_STATE_FLAG_SCRIPT_PAUSE_MODE, MemoryLayout, MemoryState, PORTAL_ACTOR_TYPE,
 };
@@ -136,12 +136,6 @@ pub(crate) fn should_pause(
             != 0)
     {
         return true;
-    }
-
-    let is_effectively_full_black = current.black_overlay_alpha_fp12 == FULL_BLACK_ALPHA_FP12;
-
-    if !is_effectively_full_black {
-        return false;
     }
 
     // Menu fade routine uses separate globals

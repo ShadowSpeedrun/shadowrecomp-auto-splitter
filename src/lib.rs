@@ -1,14 +1,11 @@
 #![no_std]
 
-use core::mem::MaybeUninit;
-
 #[global_allocator]
 static ALLOC: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
 
 mod events;
 mod shadowrecomp;
 pub(crate) mod settings;
-mod transitions;
 mod util;
 use asr::settings::Gui;
 use asr::{
@@ -275,9 +272,8 @@ fn log_timer_paused(
 
     log_info!(
         "timer",
-        "Paused (id={}, alpha={:#05X}, render={:?}, load={}, fade_counter={}, coarse={:?}, latch={:?}, screen={:?}, fade={:?}, fade_delay={:?}, screen_dur={:?}, screen_ctr={:?}, select_countdown={}, select_state={:?}, select_ctr={:?}, raw_load={:?}, raw_fade_counter={:?}, raw_phase={:?}, raw_coarse={:?}, raw_latch={:?}, raw_screen={:?}, raw_fade={:?}, raw_fade_delay={:?}, raw_screen_dur={:?}, raw_screen_ctr={:?}, raw_select_countdown={:?}, raw_select_state={:?}, raw_select_ctr={:?}).",
+        "Paused (id={}, render={:?}, load={}, fade_counter={}, coarse={:?}, latch={:?}, screen={:?}, fade={:?}, fade_delay={:?}, screen_dur={:?}, screen_ctr={:?}, select_countdown={}, select_state={:?}, select_ctr={:?}, raw_load={:?}, raw_fade_counter={:?}, raw_phase={:?}, raw_coarse={:?}, raw_latch={:?}, raw_screen={:?}, raw_fade={:?}, raw_fade_delay={:?}, raw_screen_dur={:?}, raw_screen_ctr={:?}, raw_select_countdown={:?}, raw_select_state={:?}, raw_select_ctr={:?}).",
         current.level_id,
-        current.black_overlay_alpha_fp12,
         current.rendering_state,
         current.load_state,
         current.fade_counter,
