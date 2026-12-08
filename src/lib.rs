@@ -34,27 +34,34 @@ async fn main() {
                 let (module_base, module_size) =
                     retry(|| get_module_range_case_insensitive(&process)).await;
 
-                let layout = match shadowrecomp::build_memory_layout(
-                    &process,
-                    (module_base, module_size),
-                    &settings,
-                ) {
-                    Some(layout) => layout,
-                    None => {
-                        log_error!(
-                            "process",
-                            "Memory layout build failed (base={:#X}, size={:#X}).",
-                            module_base.value(),
-                            module_size
-                        );
-                        return;
-                    }
-                };
+                // let layout = match shadowrecomp::build_memory_layout(
+                //     &process,
+                //     (module_base, module_size),
+                //     &settings,
+                // ) {
+                //     Some(layout) => layout,
+                //     None => {
+                //         log_error!(
+                //             "process",
+                //             "Memory layout build failed (base={:#X}, size={:#X}).",
+                //             module_base.value(),
+                //             module_size
+                //         );
+                //         return;
+                //     }
+                // };
 
                 let mut tick_state = TickState::new();
 
                 loop {
-                    tick(&process, &layout, &mut settings, &mut tick_state).await;
+                    if process.is_open() {
+                        timer::start();
+                        //tick(&process, &layout, &mut settings, &mut tick_state).await;
+                    }
+                    else {
+                        timer::pause_game_time();
+                        break;
+                    }
                 }
             })
             .await;
