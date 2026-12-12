@@ -8,12 +8,8 @@ mod shadowrecomp;
 pub(crate) mod settings;
 mod util;
 use asr::settings::Gui;
-use asr::{
-    Address, Process, ProcessId,
-    future::{next_tick, retry},
-    timer,
-};
-
+use asr::{future::{next_tick, retry}, time, timer, Address, Process, ProcessId};
+use asr::timer::TimerState;
 use crate::util::{log_error, log_info, read_optional_value, read_value_safe};
 
 // Evil but this is a limitation of asr when sandboxing
@@ -34,34 +30,26 @@ async fn main() {
                 let (module_base, module_size) =
                     retry(|| get_module_range_case_insensitive(&process)).await;
 
-                // let layout = match shadowrecomp::build_memory_layout(
-                //     &process,
-                //     (module_base, module_size),
-                //     &settings,
-                // ) {
-                //     Some(layout) => layout,
-                //     None => {
-                //         log_error!(
-                //             "process",
-                //             "Memory layout build failed (base={:#X}, size={:#X}).",
-                //             module_base.value(),
-                //             module_size
-                //         );
-                //         return;
-                //     }
-                // };
+                let layout = match shadowrecomp::build_memory_layout(
+                    &process,
+                    (module_base, module_size),
+                ) {
+                    Some(layout) => layout,
+                    None => {
+                        log_error!(
+                            "process",
+                            "Memory layout build failed (base={:#X}, size={:#X}).",
+                            module_base.value(),
+                            module_size
+                        );
+                        return;
+                    }
+                };
 
                 let mut tick_state = TickState::new();
 
                 loop {
-                    if process.is_open() {
-                        timer::start();
-                        //tick(&process, &layout, &mut settings, &mut tick_state).await;
-                    }
-                    else {
-                        timer::pause_game_time();
-                        break;
-                    }
+                    tick(&process, &layout, &mut settings, &mut tick_state).await;
                 }
             })
             .await;
@@ -103,12 +91,6 @@ async fn tick(
         next_tick().await;
         return;
     };
-
-    state.recent_unload_delay_frames = advance_unload_delay_window(
-        state.recent_unload_delay_frames,
-        current.unload_delay_counter,
-    );
-    let unload_delay_recent = state.recent_unload_delay_frames > 0;
 
     events::update(&mut state.event_state, &current);
 
@@ -172,7 +154,6 @@ async fn tick(
     if !needs_game_time_init && can_update_pause && is_paused != state.was_paused {
         if is_paused {
             timer::pause_game_time();
-            log_timer_paused(process, layout, &current, settings);
         } else {
             timer::resume_game_time();
             log_info!(
@@ -248,66 +229,6 @@ fn get_module_range_case_insensitive(process: &Process) -> Option<(Address, u64)
     PROCESS_NAMES
         .into_iter()
         .find_map(|name| process.get_module_range(name).ok())
-}
-
-/// Logs a detailed pause event with raw load-state diagnostics when debug logging is enabled.
-fn log_timer_paused(
-    process: &Process,
-    layout: &shadowrecomp::MemoryLayout,
-    current: &shadowrecomp::MemoryState,
-    settings: &settings::Settings,
-) {
-    // Skip unnecessary computation
-    if !settings.debug_logging_enabled() {
-        return;
-    }
-
-    let load_state = read_value_safe::<u8>(process, layout.load_state_ptr);
-    let fade_counter = read_value_safe::<u8>(process, layout.fade_counter_ptr);
-    let level_select_countdown = read_value_safe::<u8>(process, layout.level_select_countdown_ptr);
-    let load_phase = read_optional_value::<u8>(process, layout.load_phase_ptr);
-    let coarse_load_state = read_optional_value::<u8>(process, layout.coarse_load_state_ptr);
-    let loading_active_latch = read_optional_value::<u8>(process, layout.loading_active_latch_ptr);
-    let loading_screen_state = read_optional_value::<u8>(process, layout.loading_screen_state_ptr);
-    let loading_fade_counter = read_optional_value::<u8>(process, layout.loading_fade_counter_ptr);
-    let loading_fade_delay = read_optional_value::<u32>(process, layout.loading_fade_delay_ptr);
-    let screen_fade_duration = read_optional_value::<u8>(process, layout.screen_fade_duration_ptr);
-    let screen_fade_counter = read_optional_value::<u8>(process, layout.screen_fade_counter_ptr);
-    let level_select_state = read_optional_value::<u8>(process, layout.level_select_state_ptr);
-    let level_select_fade_counter =
-        read_optional_value::<u8>(process, layout.level_select_fade_counter_ptr);
-
-    log_info!(
-        "timer",
-        "Paused (id={}, render={:?}, load={}, fade_counter={}, coarse={:?}, latch={:?}, screen={:?}, fade={:?}, fade_delay={:?}, screen_dur={:?}, screen_ctr={:?}, select_countdown={}, select_state={:?}, select_ctr={:?}, raw_load={:?}, raw_fade_counter={:?}, raw_phase={:?}, raw_coarse={:?}, raw_latch={:?}, raw_screen={:?}, raw_fade={:?}, raw_fade_delay={:?}, raw_screen_dur={:?}, raw_screen_ctr={:?}, raw_select_countdown={:?}, raw_select_state={:?}, raw_select_ctr={:?}).",
-        current.level_id,
-        current.rendering_state,
-        current.load_state,
-        current.fade_counter,
-        current.coarse_load_state,
-        current.loading_active_latch,
-        current.loading_screen_state,
-        current.loading_fade_counter,
-        current.loading_fade_delay,
-        current.screen_fade_duration,
-        current.screen_fade_counter,
-        current.level_select_countdown,
-        current.level_select_state,
-        current.level_select_fade_counter,
-        load_state,
-        fade_counter,
-        load_phase,
-        coarse_load_state,
-        loading_active_latch,
-        loading_screen_state,
-        loading_fade_counter,
-        loading_fade_delay,
-        screen_fade_duration,
-        screen_fade_counter,
-        level_select_countdown,
-        level_select_state,
-        level_select_fade_counter
-    );
 }
 
 #[cfg(test)]

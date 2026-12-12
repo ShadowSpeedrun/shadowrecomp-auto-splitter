@@ -6,7 +6,7 @@ It is based on the work done for the 102 Dalmatians auto splitter found here: ht
 ## TODO List
 - [x] Connect to shadowrecomp.exe
   - [x] Test arbitrary timer control
-  - [ ] Test manually setting time. (Manual IGT Style)
+  - [x] Test manually setting time. (Manual IGT Style)
 - [ ] Option to automatically start on Story Mode or Expert Mode selection
   - [ ] Start on Select Mode Level Time Start
 - [ ] Option to automatically reset upon returning to game menu.

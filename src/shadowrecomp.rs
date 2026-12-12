@@ -26,59 +26,27 @@ pub const GAME_STATE_FLAG_LOAD_PENDING: u32 = 1u32 << 14;
 #[derive(Copy, Clone)]
 /// Holds resolved addresses and offsets needed to read runtime game state.
 pub struct MemoryLayout {
-    pub game_state_flags_ptr: Address,
-    pub level_select_countdown_ptr: Address,
-    pub rendering_state_ptr: Option<Address>,
-    pub fade_counter_ptr: Address,
-    pub screen_fade_duration_ptr: Option<Address>,
-    pub screen_fade_counter_ptr: Option<Address>,
-    pub level_select_state_ptr: Option<Address>,
-    pub level_select_fade_counter_ptr: Option<Address>,
-    pub menu_fade_counter_1_ptr: Option<Address>,
-    pub menu_fade_counter_2_ptr: Option<Address>,
-    pub menu_fade_timer_ptr: Option<Address>,
-    pub level_end_ptr: Address,
-    pub level_id_ptr: Address,
-    pub level_data_ptr: Address,
-    pub level_data_vars_offset: i64,
-    pub c4_stage_offset: i64,
-    pub first_entity_ptr: Address,
-    pub load_state_ptr: Address,
-    pub load_phase_ptr: Option<Address>,
-    pub coarse_load_state_ptr: Option<Address>,
-    pub loading_active_latch_ptr: Option<Address>,
-    pub loading_screen_state_ptr: Option<Address>,
-    pub loading_fade_counter_ptr: Option<Address>,
-    pub loading_fade_delay_ptr: Option<Address>,
-    pub unload_delay_counter_ptr: Option<Address>,
-    pub portal_actor_type_offset: i64,
-    pub portal_animation_offset: i64,
+    pub game_time: Address,
+    pub game_mode: Address,
+    pub stage_action: Address,
+    pub stage_completed: Address,
+    pub stage_id: Address,
+    pub boss_hp: Address,
+    pub hud_status: Address,
+    pub in_cutscene: Address,
 }
 
 #[derive(Copy, Clone, Default)]
 /// Represents the current values used by autosplitter logic each tick.
 pub struct MemoryState {
-    pub game_state_flags: u32,
-    pub level_select_countdown: u8,
-    pub rendering_state: Option<u16>,
-    pub fade_counter: u8,
-    pub screen_fade_duration: Option<u8>,
-    pub screen_fade_counter: Option<u8>,
-    pub level_select_state: Option<u8>,
-    pub level_select_fade_counter: Option<u8>,
-    pub menu_fade_counter_1: Option<u8>,
-    pub menu_fade_counter_2: Option<u8>,
-    pub menu_fade_timer: Option<u8>,
-    pub level_end: i32,
-    pub level_id: i32,
-    pub boss_stage: i32,
-    pub load_state: u8,
-    pub coarse_load_state: Option<u8>,
-    pub loading_active_latch: Option<u8>,
-    pub loading_screen_state: Option<u8>,
-    pub loading_fade_counter: Option<u8>,
-    pub loading_fade_delay: Option<u32>,
-    pub unload_delay_counter: Option<u32>,
+    pub game_time: f32,
+    pub game_mode: u32,
+    pub stage_action: u8,
+    pub stage_completed: u8,
+    pub stage_id: u16,
+    pub boss_hp: f32,
+    pub hud_status: u8,
+    pub in_cutscene: u8,
 }
 
 // Contains the address of the level end flag.
@@ -301,67 +269,25 @@ define_sig_init!(
 pub fn build_memory_layout(
     process: &Process,
     module: (Address, u64),
-    settings: &Settings,
 ) -> Option<MemoryLayout> {
-    // TODO: Dynamically resolve remaining offsets
-    let game_state_flags_ptr = init_game_state_flags_ptr(process, module, settings)?;
-    let level_select_countdown_ptr = init_level_select_countdown_ptr(process, module, settings)?;
-    let rendering_state_ptr = init_rendering_state_ptr(process, module, settings);
-    let fade_counter_ptr = game_state_flags_ptr.add_signed(-0x4754);
-    let level_end_ptr = init_level_end_ptr(process, module, settings)?;
-    let level_data_ptr = init_level_data_ptr(process, module, settings)?;
-    let level_id_ptr = init_level_id_ptr(process, module, settings)?;
-    let first_entity_ptr = init_first_entity_ptr(process, module, settings)?;
-    let load_state_ptr = init_load_state_ptr(process, module, settings)?;
-    let load_phase_ptr = init_load_phase_ptr(process, module, settings);
-    let coarse_load_state_ptr = init_coarse_load_state_ptr(process, module, settings);
-    let loading_active_latch_ptr = init_loading_active_latch_ptr(process, module, settings);
-    let loading_screen_state_ptr = init_loading_screen_state_ptr(process, module, settings);
-    let loading_fade_counter_ptr = init_loading_fade_counter_ptr(process, module, settings);
-    let loading_fade_delay_ptr = loading_screen_state_ptr.map(|address| address.add(0x20));
-    let unload_delay_counter_ptr = init_unload_delay_counter_ptr(process, module, settings);
-    let screen_fade_duration_ptr = loading_active_latch_ptr.map(|address| address.add_signed(-3));
-    let screen_fade_counter_ptr = loading_active_latch_ptr.map(|address| address.add_signed(-2));
-    let level_select_state_ptr = loading_screen_state_ptr.map(|address| address.add(1));
-    let level_select_fade_counter_ptr = loading_screen_state_ptr.map(|address| address.add(3));
-    let menu_fade_counter_1_ptr =
-        loading_screen_state_ptr.map(|address| address.add_signed(-0x107));
-    let menu_fade_counter_2_ptr =
-        loading_screen_state_ptr.map(|address| address.add_signed(-0x106));
-    let menu_fade_timer_ptr = loading_screen_state_ptr.map(|address| address.add(0x17));
-    let level_data_vars_offset = init_level_data_vars_offset(process, module, settings)?;
-    let c4_stage_offset = init_c4_stage_offset(process, module, settings)?;
-    let portal_actor_type_offset = init_portal_actor_type_offset(process, module, settings)?;
-    let portal_animation_offset = init_portal_animation_offset(process, module, settings)?;
+    let game_time: Address = Address::new(0x10054DDC4);
+    let game_mode: Address = Address::new(0x1005022A4);
+    let stage_action: Address = Address::new(0x1005496C0);
+    let stage_completed: Address = Address::new(0x1005496D5);
+    let stage_id: Address = Address::new(0x10054DDD8);
+    let boss_hp: Address = Address::new(0x1005595EC);
+    let hud_status: Address = Address::new(0x10054DE78);
+    let in_cutscene: Address = Address::new(0x10054C910);
 
     Some(MemoryLayout {
-        game_state_flags_ptr,
-        level_select_countdown_ptr,
-        rendering_state_ptr,
-        fade_counter_ptr,
-        screen_fade_duration_ptr,
-        screen_fade_counter_ptr,
-        level_select_state_ptr,
-        level_select_fade_counter_ptr,
-        menu_fade_counter_1_ptr,
-        menu_fade_counter_2_ptr,
-        menu_fade_timer_ptr,
-        level_end_ptr,
-        level_id_ptr,
-        level_data_ptr,
-        level_data_vars_offset,
-        c4_stage_offset,
-        first_entity_ptr,
-        load_state_ptr,
-        load_phase_ptr,
-        coarse_load_state_ptr,
-        loading_active_latch_ptr,
-        loading_screen_state_ptr,
-        loading_fade_counter_ptr,
-        loading_fade_delay_ptr,
-        unload_delay_counter_ptr,
-        portal_actor_type_offset,
-        portal_animation_offset,
+        game_time,
+        game_mode,
+        stage_action,
+        stage_completed,
+        stage_id,
+        boss_hp,
+        hud_status,
+        in_cutscene,
     })
 }
 
@@ -387,70 +313,25 @@ fn read_sig_value<T: Pod, const N: usize>(
     })
 }
 
-/// Resolves the address of the boss stage variable in Cruella 4's level data.
-fn resolve_c4_boss_stage_ptr(process: &Process, layout: &MemoryLayout) -> Option<Address> {
-    let to_addr = |raw: u32| Address::new(raw as u64);
-
-    let level_data_vars_ptr = to_addr(read_value_safe::<u32>(process, layout.level_data_ptr)?)
-        .add_signed(layout.level_data_vars_offset);
-
-    Some(
-        to_addr(read_value_safe::<u32>(process, level_data_vars_ptr)?)
-            .add_signed(layout.c4_stage_offset),
-    )
-}
-
 /// Reads the current game state values from memory using the resolved layout.
 pub fn read_game_state(process: &Process, layout: &MemoryLayout) -> Option<MemoryState> {
-    let game_state_flags = read_value_safe::<u32>(process, layout.game_state_flags_ptr)?;
-    let level_select_countdown = read_value_safe::<u8>(process, layout.level_select_countdown_ptr)?;
-    let rendering_state = read_optional_value::<u16>(process, layout.rendering_state_ptr);
-    let fade_counter = read_value_safe::<u8>(process, layout.fade_counter_ptr).unwrap_or(0);
-    let screen_fade_duration = read_optional_value::<u8>(process, layout.screen_fade_duration_ptr);
-    let screen_fade_counter = read_optional_value::<u8>(process, layout.screen_fade_counter_ptr);
-    let level_select_state = read_optional_value::<u8>(process, layout.level_select_state_ptr);
-    let level_select_fade_counter =
-        read_optional_value::<u8>(process, layout.level_select_fade_counter_ptr);
-    let menu_fade_counter_1 = read_optional_value::<u8>(process, layout.menu_fade_counter_1_ptr);
-    let menu_fade_counter_2 = read_optional_value::<u8>(process, layout.menu_fade_counter_2_ptr);
-    let menu_fade_timer = read_optional_value::<u8>(process, layout.menu_fade_timer_ptr);
-    let level_end = read_value_safe::<i32>(process, layout.level_end_ptr)?;
-    let level_id = read_value_safe::<i32>(process, layout.level_id_ptr)?;
-    let load_state = read_value_safe::<u8>(process, layout.load_state_ptr)?;
-    let coarse_load_state = read_optional_value::<u8>(process, layout.coarse_load_state_ptr);
-    let loading_active_latch = read_optional_value::<u8>(process, layout.loading_active_latch_ptr);
-    let loading_screen_state = read_optional_value::<u8>(process, layout.loading_screen_state_ptr);
-    let loading_fade_counter = read_optional_value::<u8>(process, layout.loading_fade_counter_ptr);
-    let loading_fade_delay = read_optional_value::<u32>(process, layout.loading_fade_delay_ptr);
-    let unload_delay_counter = read_optional_value::<u32>(process, layout.unload_delay_counter_ptr);
-
-    let boss_stage = if level_id == 19 {
-        read_optional_value::<i32>(process, resolve_c4_boss_stage_ptr(process, layout)).unwrap_or(0)
-    } else {
-        0
-    };
-
+    let game_time: f32 = read_value_safe::<f32>(process, layout.game_time)?;
+    let game_mode = read_value_safe::<u32>(process, layout.game_mode)?;
+    let stage_action= read_value_safe::<u8>(process, layout.stage_action)?;
+    let stage_completed= read_value_safe::<u8>(process, layout.stage_completed)?;
+    let stage_id  = read_value_safe::<u16>(process, layout.stage_id)?;
+    let boss_hp: f32 = read_value_safe::<f32>(process, layout.boss_hp)?;
+    let hud_status= read_value_safe::<u8>(process, layout.hud_status)?;
+    let in_cutscene= read_value_safe::<u8>(process, layout.in_cutscene)?;
+    
     Some(MemoryState {
-        game_state_flags,
-        level_select_countdown,
-        rendering_state,
-        fade_counter,
-        screen_fade_duration,
-        screen_fade_counter,
-        level_select_state,
-        level_select_fade_counter,
-        menu_fade_counter_1,
-        menu_fade_counter_2,
-        menu_fade_timer,
-        level_end,
-        level_id,
-        boss_stage,
-        load_state,
-        coarse_load_state,
-        loading_active_latch,
-        loading_screen_state,
-        loading_fade_counter,
-        loading_fade_delay,
-        unload_delay_counter,
+        game_time,
+        game_mode,
+        stage_action,
+        stage_completed,
+        stage_id,
+        boss_hp,
+        hud_status,
+        in_cutscene,
     })
 }
