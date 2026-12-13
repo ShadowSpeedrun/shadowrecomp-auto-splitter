@@ -9,6 +9,7 @@ pub(crate) mod settings;
 mod util;
 use asr::settings::Gui;
 use asr::{future::{next_tick, retry}, time, timer, Address, Process, ProcessId};
+use asr::time::{Duration, Time};
 use asr::timer::TimerState;
 use crate::util::{log_error, log_info, read_optional_value, read_value_safe};
 
@@ -85,6 +86,7 @@ async fn tick(
 ) {
     settings.update();
 
+    //Create the current game state, if unable to, clear out data and end the tick. Try again.
     let Some(current) = shadowrecomp::read_game_state(process, layout) else {
         state.previous = None;
         state.recent_unload_delay_frames = 0;
@@ -92,14 +94,18 @@ async fn tick(
         return;
     };
 
-    events::update(&mut state.event_state, &current);
+    //events::update(&mut state.event_state, &current);
 
     // Auto-reset if needed
-    if matches!(
-        timer::state(),
-        timer::TimerState::Running | timer::TimerState::Paused
-    ) && events::should_reset(&mut state.event_state, current.level_id, settings)
+    //if /*matches!(timer::state(), timer::TimerState::Running | timer::TimerState::Paused) && */
+    //events::should_reset(&mut state.event_state, state.previous.as_ref().unwrap_or(&current), &current, settings)
+
+    let old = state.previous.as_ref().unwrap_or(&current);
+    if (settings.is_auto_reset_enabled() //Setting needs to be on.
+        && ((current.game_mode != 1 && old.game_mode == 1) //Leaving Story Mode
+        || (current.game_mode != 6 && old.game_mode == 6))) //Leaving Expert Mode*/
     {
+        log_info!(settings, "Timer", "Attempting Restart");
         timer::reset();
         state.game_time_initialized = false;
         state.was_paused = false;
@@ -111,7 +117,6 @@ async fn tick(
         state.previous.as_ref().unwrap_or(&current),
         &current,
         settings,
-        unload_delay_recent,
     );
 
     let timer_state = timer::state();
@@ -127,12 +132,12 @@ async fn tick(
     }
 
     let started_now = timer_state == timer::TimerState::NotRunning
-        && matches!(state.previous, Some(old) if events::should_start(&old, &current));
+        && matches!(state.previous, Some(old) if events::should_start(&old, &current, &settings));
 
     // Start timer if needed
     if started_now {
         timer::start();
-        log_info!(settings, "timer", "Started (id={}).", current.level_id);
+        //log_info!(settings, "timer", "Started (id={}).", current.level_id);
     }
 
     // Initialize game time if needed
@@ -156,13 +161,13 @@ async fn tick(
             timer::pause_game_time();
         } else {
             timer::resume_game_time();
-            log_info!(
-                settings,
-                "timer",
-                "Resumed (id={}, load={}).",
-                current.level_id,
-                current.load_state
-            );
+            // log_info!(
+            //     settings,
+            //     "timer",
+            //     "Resumed (id={}, load={}).",
+            //     current.level_id,
+            //     current.load_state
+            // );
         }
 
         state.was_paused = is_paused;
@@ -181,16 +186,17 @@ async fn tick(
     {
         timer::split();
 
-        log_info!(
+        /*log_info!(
             settings,
             "timer",
             "Split (id={}, level_end={}, boss_stage={}).",
             current.level_id,
             current.level_end,
             current.boss_stage
-        );
+        );*/
     }
 
+    //Set the previous game state based on the current game state for the next tick.
     state.previous = Some(current);
     next_tick().await;
 }
