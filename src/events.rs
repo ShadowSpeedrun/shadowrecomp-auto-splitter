@@ -4,22 +4,16 @@ use crate::shadowrecomp::{
     BOSS_LEVEL_IDS, MemoryLayout, MemoryState,
 };
 use crate::settings::Settings;
-use crate::util::{log_debug, log_info, read_value_at_offset_equals, read_value_safe};
+use crate::util::{log_debug, log_info, read_value_safe};
 
 /// Tracks per-run event state shared across tick evaluations.
 pub(crate) struct EventState {
-    last_level: i32,
-    portal_split_fired: bool,
-    c4_split_fired: bool,
     boss_split_condition: bool
 }
 
 /// Creates a new event tracker initialized for a fresh run with no active split flags.
 pub(crate) fn init() -> EventState {
     EventState {
-        last_level: -1,
-        portal_split_fired: false,
-        c4_split_fired: false,
         boss_split_condition: false
     }
 }
@@ -30,43 +24,6 @@ pub(crate) fn should_start(old: &MemoryState, current: &MemoryState, settings: &
         && ((current.game_mode == 1 || current.game_mode == 6)
         && old.game_mode != 1) ) {
         return true;
-    }
-    false
-}
-
-/// Updates tick-scoped derived state from the latest memory snapshot.
-pub(crate) fn update(state: &mut EventState, current: &MemoryState) {
-    /*if current.level_id < 0 {
-        state.portal_split_fired = false;
-    }
-
-    if current.level_id != 19 {
-        state.c4_split_fired = false;
-    }
-
-    if (0..=19).contains(&current.level_id) {
-        if state.last_level != current.level_id {
-            state.portal_split_fired = false;
-        }
-
-        state.last_level = current.level_id;
-    }*/
-}
-
-/// Returns true when level-select reset behavior is enabled and a reset is due for this state.
-pub(crate) fn should_reset(state: &mut EventState, old: &MemoryState,
-                           current: &MemoryState, settings: &Settings) -> bool {
-    if (settings.is_auto_reset_enabled() //Setting needs to be on.
-        && ((current.game_mode != 1 && old.game_mode == 1) //Leaving Story Mode
-        || (current.game_mode != 6 && old.game_mode == 6))) //Leaving Expert Mode*/
-    {
-        log_info!(settings, "Game State", "Attempting Restart - 1 - TimerState ShouldReset {}", matches!(timer::state(), timer::TimerState::Running | timer::TimerState::Paused));
-        state.boss_split_condition = false;
-        //D.TotalGameTime = 0;
-        //D.StartTime = 0;
-        //D.HasStageChanged = 0;
-        //D.BossSplitCondition = false;
-        true;
     }
     false
 }
@@ -111,13 +68,18 @@ pub(crate) fn should_pause(
     current: &MemoryState,
     settings: &Settings,
 ) -> bool {
-    let mut should_pause = false;
-    let action = parse_stage_Action(current.stage_action);
-    should_pause = action != StageAction::PlayAction;
+    let action = parse_stage_action(current.stage_action);
+
+    //Default to pausing if we are not actively playing the game.
+    let mut should_pause = action != StageAction::PlayAction;
+
+    //If we are in a boss level, don't pause if an event cutscene is playing, unless it's after the fight.
     if BOSS_LEVEL_IDS.contains(&current.stage_id)
     {
-        should_pause &= !(action == StageAction::EventAction)
+        should_pause &= !(action == StageAction::EventAction);
+        should_pause |= action == StageAction::EventAction && current.boss_hp == 0f32;
     }
+
     should_pause
 }
 
@@ -142,7 +104,7 @@ enum StageAction
     TimeupAction,// 15| Presumably for levels with timer restriction, calls 7 if triggered.
     EndAction,//16
 }
-fn parse_stage_Action(action_int: u8) -> StageAction
+fn parse_stage_action(action_int: u8) -> StageAction
 {
     match action_int
     {

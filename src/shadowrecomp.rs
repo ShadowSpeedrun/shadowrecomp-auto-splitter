@@ -3,7 +3,7 @@ use bytemuck::Pod;
 
 use crate::settings::Settings;
 use crate::util::{
-    define_sig_init, log_error, read_optional_value, read_value_at_signature, read_value_safe,
+    define_sig_init, log_error, read_value_safe,
 };
 
 /// Known boss levels used for boss end cutscene split detection.
@@ -37,7 +37,6 @@ pub struct MemoryLayout {
     pub stage_id: Address,
     pub boss_hp: Address,
     pub hud_status: Address,
-    pub in_cutscene: Address,
 }
 
 #[derive(Copy, Clone, Default)]
@@ -49,7 +48,6 @@ pub struct MemoryState {
     pub stage_id: u16,
     pub boss_hp: f32,
     pub hud_status: u8,
-    pub in_cutscene: u8,
 }
 
 /// Builds all required addresses and offsets from process signatures.
@@ -63,7 +61,6 @@ pub fn build_memory_layout(
     let stage_id: Address = Address::new(0x10054DDD8);
     let boss_hp: Address = Address::new(0x1005595EC);
     let hud_status: Address = Address::new(0x10054DE78);
-    let in_cutscene: Address = Address::new(0x10054C910);
 
     Some(MemoryLayout {
         game_mode,
@@ -72,7 +69,6 @@ pub fn build_memory_layout(
         stage_id,
         boss_hp,
         hud_status,
-        in_cutscene,
     })
 }
 
@@ -84,7 +80,6 @@ pub fn read_game_state(process: &Process, layout: &MemoryLayout) -> Option<Memor
     let stage_id  = read_value_safe::<u16>(process, layout.stage_id)?;
     let boss_hp: f32 = read_value_safe::<f32>(process, layout.boss_hp)?;
     let hud_status= read_value_safe::<u8>(process, layout.hud_status)?;
-    let in_cutscene= read_value_safe::<u8>(process, layout.in_cutscene)?;
     
     Some(MemoryState {
         game_mode,
@@ -93,6 +88,5 @@ pub fn read_game_state(process: &Process, layout: &MemoryLayout) -> Option<Memor
         stage_id,
         boss_hp,
         hud_status,
-        in_cutscene,
     })
 }

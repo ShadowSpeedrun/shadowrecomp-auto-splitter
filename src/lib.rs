@@ -11,7 +11,7 @@ use asr::settings::Gui;
 use asr::{future::{next_tick, retry}, time, timer, Address, Process, ProcessId};
 use asr::time::{Duration, Time};
 use asr::timer::TimerState;
-use crate::util::{log_error, log_info, read_optional_value, read_value_safe};
+use crate::util::{log_error, log_info, read_value_safe};
 
 // Evil but this is a limitation of asr when sandboxing
 const PROCESS_NAMES: [&str; 1] = ["ShadowRecomp.exe"];
@@ -94,12 +94,7 @@ async fn tick(
         return;
     };
 
-    //events::update(&mut state.event_state, &current);
-
     // Auto-reset if needed
-    //if /*matches!(timer::state(), timer::TimerState::Running | timer::TimerState::Paused) && */
-    //events::should_reset(&mut state.event_state, state.previous.as_ref().unwrap_or(&current), &current, settings)
-
     let old = state.previous.as_ref().unwrap_or(&current);
     if (settings.is_auto_reset_enabled() //Setting needs to be on.
         && ((current.game_mode != 1 && old.game_mode == 1) //Leaving Story Mode
