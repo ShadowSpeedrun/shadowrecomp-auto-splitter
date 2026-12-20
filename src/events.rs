@@ -1,8 +1,6 @@
 use asr::{timer, Address, Process};
 
-use crate::shadowrecomp::{
-    BOSS_LEVEL_IDS, MemoryLayout, MemoryState,
-};
+use crate::shadowrecomp::{MemoryLayout, MemoryState, BOSS_CUTSCENE_EVENT_IDS, BOSS_LEVEL_IDS};
 use crate::settings::Settings;
 use crate::util::{log_debug, log_info, read_value_safe};
 
@@ -69,6 +67,12 @@ pub(crate) fn should_pause(
     settings: &Settings,
 ) -> bool {
     let action = parse_stage_action(current.stage_action);
+
+    //If we are in a cutscene before a boss, don't unpause the timer.
+    if current.event_active == 1 && BOSS_CUTSCENE_EVENT_IDS.contains(&current.event_id)
+    {
+        return true;
+    }
 
     //Default to pausing if we are not actively playing the game.
     let mut should_pause = action != StageAction::PlayAction;
