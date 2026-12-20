@@ -87,6 +87,24 @@ pub(crate) fn should_pause(
     should_pause
 }
 
+pub(crate) fn should_reset(
+    old: &MemoryState,
+    current: &MemoryState,
+    settings: &Settings,
+) -> bool {
+    let mut auto_reset = settings.is_auto_reset_enabled() //Setting needs to be on.
+        && ((current.game_mode != 1 && old.game_mode == 1) //Leaving Story Mode
+        || (current.game_mode != 6 && old.game_mode == 6)); //Leaving Expert Mode*/
+
+    //If we are going to auto-reset, make sure we are not auto-resetting when the timer is ended if the runner doesn't want to.
+    if auto_reset && !settings.is_auto_reset_ended_enabled()
+    {
+        auto_reset &= timer::state() != timer::TimerState::Ended;
+    }
+
+    auto_reset
+}
+
 #[derive(PartialEq)]
 enum StageAction
 {

@@ -94,11 +94,10 @@ async fn tick(
         return;
     };
 
-    // Auto-reset if needed
-    let old = state.previous.as_ref().unwrap_or(&current);
-    if (settings.is_auto_reset_enabled() //Setting needs to be on.
-        && ((current.game_mode != 1 && old.game_mode == 1) //Leaving Story Mode
-        || (current.game_mode != 6 && old.game_mode == 6))) //Leaving Expert Mode*/
+    let timer_state = timer::state();
+
+    // Auto-reset if needed    
+    if events::should_reset(state.previous.as_ref().unwrap_or(&current), &current, settings)
     {
         log_info!(settings, "Timer", "Attempting Restart");
         timer::reset();
@@ -113,8 +112,6 @@ async fn tick(
         &current,
         settings,
     );
-
-    let timer_state = timer::state();
 
     // Clean up game time if needed
     if matches!(
